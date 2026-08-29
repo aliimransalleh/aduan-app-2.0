@@ -138,46 +138,74 @@
     border:1px solid var(--line); box-shadow:var(--shadow); display:flex; align-items:center; justify-content:center;
     color:var(--brand-dark); cursor:pointer; padding:0;
   }
-  .map-fab.locate{right:14px; top:14px;}
+  /* --head-h is measured from the floating header at mount time. */
+  .map-fab.locate{right:14px; top:calc(var(--head-h, 88px) + 6px);}
   .map-fab.locate.busy{opacity:.6; cursor:default;}
   .map-note-float{
-    position:absolute; z-index:5; left:14px; right:70px; top:14px; font-size:11.5px; line-height:1.35;
-    padding:8px 11px; border-radius:12px; box-shadow:var(--shadow);
+    position:absolute; z-index:5; left:14px; right:70px; top:calc(var(--head-h, 88px) + 6px);
+    margin:0;  /* .locate-note carries a -6px top margin meant for flow layout */
+    font-size:11.5px; line-height:1.35; padding:8px 11px; border-radius:12px; box-shadow:var(--shadow);
+    background:rgba(255,255,255,.86); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
   }
+  /* The idle "swipe to pick" hint is instructional only — let it get out of
+     the way of the map once it's been read. GPS states stay put. */
+  .map-note-float.hint{animation:hintOut .5s ease 4.5s forwards;}
+  @keyframes hintOut{to{opacity:0; transform:translateY(-6px); visibility:hidden;}}
+
+  /* Picker mode: the brand header stops being a solid bar and floats over the
+     map as a scrim, so the map gets the shell's full height. */
+  .app-shell.head-float{position:relative;}
+  .app-shell.head-float .app-header{
+    position:absolute; top:0; left:0; right:0; z-index:8; border-bottom:none; pointer-events:none;
+    padding-bottom:24px;
+    background:linear-gradient(to bottom, rgba(255,255,255,.94) 0%, rgba(255,255,255,.78) 52%, rgba(255,255,255,0) 100%);
+  }
+  .app-shell.head-float .brandrow .name,
+  .app-shell.head-float .brandrow .sub{text-shadow:0 1px 2px rgba(255,255,255,.9);}
   .map-marker.is-active{
     background:var(--brand); color:#fff; border-color:var(--brand-dark);
     width:34px; height:34px; z-index:3; transition:width .2s ease, height .2s ease;
   }
   .map-marker{transition:width .2s ease, height .2s ease;}
 
-  .outlet-dock{position:absolute; z-index:6; left:0; right:0; bottom:0; padding-bottom:12px;
-    background:linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,.05) 42%, rgba(0,0,0,.09) 100%);}
-  .dock-attrib{font-size:9px; color:var(--ink-muted); padding:0 18px 2px; text-shadow:0 1px 2px rgba(255,255,255,.8);}
+  .outlet-dock{position:absolute; z-index:6; left:0; right:0; bottom:0; padding-bottom:10px;
+    background:linear-gradient(to bottom, rgba(24,35,56,0) 0%, rgba(24,35,56,.06) 45%, rgba(24,35,56,.12) 100%);}
+  .dock-attrib{font-size:9px; color:var(--ink-muted); padding:0 18px 3px; text-shadow:0 1px 2px rgba(255,255,255,.85);}
   .dock-attrib a{color:inherit;}
   .outlet-strip{
-    display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; padding:6px 8% 4px;
+    display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; padding:4px 7% 4px;
     scrollbar-width:none; -webkit-overflow-scrolling:touch;
   }
   .outlet-strip::-webkit-scrollbar{display:none;}
+  /* Translucent so the map reads through the card — frosted rather than solid. */
   .outlet-card{
-    flex:0 0 84%; scroll-snap-align:center; background:var(--surface); border:1px solid var(--line);
-    border-radius:22px; box-shadow:var(--shadow); padding:13px 14px 14px; text-align:left;
-    transition:border-color .2s ease, transform .2s ease; transform:scale(.97);
+    flex:0 0 86%; scroll-snap-align:center; text-align:left;
+    background:rgba(255,255,255,.78);
+    -webkit-backdrop-filter:blur(18px) saturate(1.5); backdrop-filter:blur(18px) saturate(1.5);
+    border:1px solid rgba(255,255,255,.65); border-radius:18px;
+    box-shadow:0 6px 20px rgba(24,35,56,.16); padding:10px 12px 11px;
+    transition:border-color .2s ease, transform .2s ease, background .2s ease, opacity .2s ease;
+    transform:scale(.96); opacity:.88;
   }
-  .outlet-card.is-active{border-color:var(--brand); transform:scale(1);}
-  .outlet-preview{
-    height:82px; border-radius:15px; background:var(--brand-tint); color:var(--brand);
-    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; margin-bottom:11px;
+  .outlet-card.is-active{
+    border-color:var(--brand); transform:scale(1); opacity:1; background:rgba(255,255,255,.88);
   }
-  .outlet-preview.zone{background:var(--warn-tint); color:var(--warn-ink);}
-  .outlet-preview .ptype{font-family:var(--font-mono); font-size:10px; letter-spacing:.06em; text-transform:uppercase;}
-  .outlet-head{display:flex; align-items:baseline; gap:10px;}
-  .outlet-name{flex:1; min-width:0; font-size:15px; font-weight:700; color:var(--ink); letter-spacing:-.01em;
-    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-  .outlet-dist{font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--brand); flex-shrink:0;}
-  .outlet-meta{display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin:5px 0 11px; font-size:11.5px; color:var(--ink-muted);}
-  .outlet-meta .sep{color:var(--line);}
-  .outlet-meta .zone{font-family:var(--font-mono); font-size:10.5px; color:var(--ink-faint);}
+  .outlet-row{display:flex; gap:10px; align-items:flex-start;}
+  .outlet-ico{
+    width:36px; height:36px; border-radius:11px; background:var(--brand-tint); color:var(--brand);
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .outlet-ico.zone{background:var(--warn-tint); color:var(--warn-ink);}
+  .outlet-text{flex:1; min-width:0;}
+  .outlet-name{display:block; font-size:13.5px; font-weight:700; color:var(--ink); letter-spacing:-.01em;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .outlet-sub{display:block; font-size:11px; color:var(--ink-muted); margin-top:1px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .outlet-zone{display:block; font-family:var(--font-mono); font-size:9.5px; color:var(--ink-faint); margin-top:2px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .outlet-dist{font-family:var(--font-mono); font-size:11px; font-weight:600; color:var(--brand); flex-shrink:0; padding-top:2px;}
+  .outlet-card .asset-flag{margin-top:5px;}
+  .outlet-card .btn{padding:10px 14px; font-size:13px; border-radius:12px; margin-top:9px;}
 
   .type-row{
     display:flex; align-items:center; justify-content:space-between; padding:14px 12px; border-radius:14px;
@@ -508,6 +536,10 @@
     // background data refresh can't interrupt a swipe or a map pan.
     if(state.screen!=='pick') pickMounted = null;
     body.classList.toggle('bleed', state.screen==='pick');
+    // On the picker the header floats over the map instead of taking a bar's
+    // worth of height off it.
+    var shell = document.querySelector('.app-shell');
+    if(shell) shell.classList.toggle('head-float', state.screen==='pick');
     // The picker's confirm button lives on the active card, so the shared
     // footer would just be an empty bar under the map.
     foot.style.display = state.screen==='pick' ? 'none' : '';
@@ -584,6 +616,7 @@
     };
 
     sizeWorld();
+    measureHead();
     if(state.pickIndex >= items.length) state.pickIndex = 0;
     setActive(state.pickIndex, { instant:true, scroll:true });
 
@@ -615,7 +648,7 @@
     if(!pickResizeBound){
       window.addEventListener('resize', function(){
         if(state.screen!=='pick' || !pickEls) return;
-        sizeWorld(); setActive(state.pickIndex, { instant:true, scroll:true });
+        sizeWorld(); measureHead(); setActive(state.pickIndex, { instant:true, scroll:true });
       });
       pickResizeBound = true;
     }
@@ -636,34 +669,45 @@
     else if(state.locateError){ cls = 'err'; msg = state.locateError; }
     else if(state.gpsOutside){ msg = 'Lokasi GPS anda di luar kawasan demo — senarai disusun dari tengah peta.'; }
     else if(state.gpsAccuracy != null){ cls = 'ok'; msg = 'Lokasi dikesan — ketepatan ±'+Math.round(state.gpsAccuracy)+'m'; }
-    else { msg = 'Leret kad di bawah untuk pilih lokasi berdaftar.'; }
+    else { cls = 'info hint'; msg = 'Leret kad di bawah untuk pilih lokasi berdaftar.'; }
     return '<div class="map-note-float locate-note '+cls+'">'+esc(msg)+'</div>';
   }
 
   function cardHtml(it){
     if(it.kind === 'zone'){
       return '<div class="outlet-card" data-kind="zone">'+
-        '<div class="outlet-preview zone">'+icon('zone',24)+'<span class="ptype">Kawasan / Zon</span></div>'+
-        '<div class="outlet-head"><span class="outlet-name">Isu saya tiada dalam senarai</span></div>'+
-        '<div class="outlet-meta">Laporan kawasan — dihantar ke pasukan zon, bukan aset tertentu.</div>'+
+        '<div class="outlet-row">'+
+          '<span class="outlet-ico zone">'+icon('zone',19)+'</span>'+
+          '<span class="outlet-text">'+
+            '<span class="outlet-name">Isu saya tiada dalam senarai</span>'+
+            '<span class="outlet-sub">Laporan kawasan — dihantar ke pasukan zon</span>'+
+          '</span>'+
+        '</div>'+
         '<button class="btn btn-primary pick-confirm">Laporkan kawasan ini</button>'+
       '</div>';
     }
     var a = it.asset;
     var zl = zoneLabel(a.zoneId);
     return '<div class="outlet-card" data-kind="asset" data-id="'+esc(a.id)+'">'+
-      '<div class="outlet-preview">'+icon(a.type,26)+'<span class="ptype">'+esc(typeLabel(a.type))+'</span></div>'+
-      '<div class="outlet-head">'+
-        '<span class="outlet-name">'+esc(typeLabel(a.type)+' '+a.id)+'</span>'+
+      '<div class="outlet-row">'+
+        '<span class="outlet-ico">'+icon(a.type,19)+'</span>'+
+        '<span class="outlet-text">'+
+          '<span class="outlet-name">'+esc(typeLabel(a.type)+' '+a.id)+'</span>'+
+          '<span class="outlet-sub">'+esc(a.street||'')+'</span>'+
+          (zl ? '<span class="outlet-zone">'+esc(zl)+'</span>' : '')+
+          (openAssetIds.has(a.id) ? '<span class="asset-flag">Tiket terbuka sudah wujud</span>' : '')+
+        '</span>'+
         (state.gpsAccuracy != null ? '<span class="outlet-dist">'+a.meters+'m</span>' : '')+
-      '</div>'+
-      '<div class="outlet-meta">'+
-        '<span>'+esc(a.street||'')+'</span>'+
-        (zl ? '<span class="sep">·</span><span class="zone">'+esc(zl)+'</span>' : '')+
-        (openAssetIds.has(a.id) ? '<span class="asset-flag">Tiket terbuka sudah wujud</span>' : '')+
       '</div>'+
       '<button class="btn btn-primary pick-confirm">Pilih lokasi ini</button>'+
     '</div>';
+  }
+
+  // The floating header overlaps the map, so the locate button and the note
+  // pill need to know how tall it actually renders.
+  function measureHead(){
+    var h = document.querySelector('.app-header');
+    if(h) document.documentElement.style.setProperty('--head-h', h.offsetHeight+'px');
   }
 
   function sizeWorld(){
