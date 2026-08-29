@@ -8,16 +8,17 @@ config/seed instead of being hardcoded to one municipality. Any local council (o
 operator) stands up its own instance by swapping the seed data, not the code.
 
 **Live:**
-- Citizen app — _not yet deployed_
-- Dashboard — _not yet deployed_
+- Citizen app — https://aduan-app.my-agriconnect.workers.dev/
+- Dashboard — https://aduan-app.my-agriconnect.workers.dev/dashboard
 
 ## How it's built
 
 ```
-public/index.html       Citizen app — GPS pin → nearby assets (OpenStreetMap tiles) →
+public/index.html       Citizen app — full-screen map + swipeable registry carousel →
                          complaint type → photo → submit → live status tracking
 public/dashboard.html   Command-centre dashboard — live work-order queue, SLA
                          countdowns, filters, status drawer, asset registry tree
+public/vendor/          Leaflet 1.9.4 (vendored, not a CDN dependency)
 worker/index.js         Cloudflare Worker API (/api/complaints, .../:id, .../:id/advance)
                          — the only thing that holds the Supabase key
 wrangler.toml           Worker + static-assets config
@@ -27,6 +28,13 @@ Both front ends are static, self-contained HTML/CSS/JS (no build step, no framew
 call the Worker's `/api/*` endpoints. The Worker is the only piece with database
 credentials — it talks to Supabase's REST API server-side and never exposes the key to
 the browser.
+
+The citizen app's first step is a store-locator-style picker: a real Leaflet map fills the
+screen with the council's registered assets as pins, and the CAFM registry rides a
+swipeable carousel over it. Swiping a card flies the map to that asset; confirming one
+enters the per-asset complaint flow. Leaflet is served from `public/vendor/` rather than a
+CDN, so the app has no third-party runtime dependency. The shell is sized in `dvh` with
+safe-area insets, so it fits one screen exactly on any phone without the page scrolling.
 
 ### Backend (Supabase)
 
@@ -39,9 +47,12 @@ talks to this app's tables. If this app ever needs its own Supabase project, mov
 is just re-running `supabase/migrations/*` against a fresh project and dropping the
 profile headers from `worker/index.js`.
 
-CAFM registry hierarchy: `areas → zones → cafm_assets.street → cafm_assets`. Each asset
-carries a fixed `contractor` (the vendor already under contract for that asset — not a
-free-text field on the ticket). Work orders are handed to a named internal `staff`
+CAFM registry hierarchy: `areas → zones → cafm_assets.street → cafm_assets`. Assets carry
+real `lat`/`lon` coordinates, which is what the citizen map and the distance sorting run
+on. (The older `map_x`/`map_y` percentage columns are retained as a fallback for assets
+with no surveyed coordinate; a real rollout populates lat/lon from the council's GIS.)
+Each asset carries a fixed `contractor` (the vendor already under contract for that asset
+— not a free-text field on the ticket). Work orders are handed to a named internal `staff`
 member (`assigned_staff_id`), who decides whether the asset's on-file contractor also
 needs to attend (`contractor_required`) and is the one who closes the ticket out.
 
@@ -102,7 +113,11 @@ A GitHub Actions workflow (`.github/workflows/deploy.yml`) auto-deploys on push 
 - **Photos** are capped client-side (~1000px, JPEG q0.72, ~900KB) and stored inline as a
   `photo_data_url` column — fine for a prototype's data volume, would move to object
   storage (R2 / Supabase Storage) before any real launch.
-- Not yet deployed to a live Worker or custom domain.
+- **Map tiles come straight from `tile.openstreetmap.org`**, which is fine for a
+  low-traffic prototype but is against OSMF's tile usage policy for a real deployment.
+  A public rollout needs its own tile source (MapTiler, Mapbox, Stadia, or self-hosted).
+  It's a one-line change — the `L.tileLayer` URL in `public/index.html`.
+- Deployed on the `workers.dev` subdomain — no custom domain configured yet.
 
 ## Provenance
 
