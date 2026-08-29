@@ -1,0 +1,14 @@
+{
+  "name": "aduan-app",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Geo-located Aduan (citizen complaint) platform for local councils — citizen app, command-centre dashboard, and Cloudflare Worker API. Council-agnostic: branding and CAFM registry data are config/seed, not hardcoded.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.124.0"
+  }
+}
