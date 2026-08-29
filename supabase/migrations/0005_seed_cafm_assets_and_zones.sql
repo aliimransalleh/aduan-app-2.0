@@ -18,7 +18,10 @@ insert into aduan2.cafm_assets (id, type, street, zone_id, map_x, map_y, install
   ('SP-BIN-0334',   'bin',         'Taman Bukit Indah', 'Z-14', 28, 32, '2023-01-05'),
   ('SP-TREE-0022',  'tree',        'Jalan Meranti 12', 'Z-14', 70, 52, null),
   ('SP-PARK-011',   'park',        'Taman Cempaka', 'Z-14', 14, 18, '2020-06-10'),
-  ('SP-DRN-0090',   'drainage',    'Jalan Besar Taman Meranti', 'Z-11', 50, 50, '2018-09-01'),
-  ('SP-CCTV-0233',  'cctv',        'Jalan Berjaya 4', 'Z-08', 50, 50, '2022-02-18'),
-  ('SP-BIN-0117',   'bin',         'Jalan Meranti 12', 'Z-14', 50, 50, '2023-01-05'),
-  ('SP-JLN04-0019', 'streetlight', 'Jalan Cempaka', 'Z-05', 50, 50, '2020-04-22');
+  -- Spread across the demo map rather than stacked on the centre point: the
+  -- citizen picker pans the map per asset, so co-located assets would look
+  -- like the map is stuck and their markers would overlap into one blob.
+  ('SP-DRN-0090',   'drainage',    'Jalan Besar Taman Meranti', 'Z-11', 34, 24, '2018-09-01'),
+  ('SP-CCTV-0233',  'cctv',        'Jalan Berjaya 4', 'Z-08', 78, 72, '2022-02-18'),
+  ('SP-BIN-0117',   'bin',         'Jalan Meranti 12', 'Z-14', 58, 40, '2023-01-05'),
+  ('SP-JLN04-0019', 'streetlight', 'Jalan Cempaka', 'Z-05', 22, 78, '2020-04-22');

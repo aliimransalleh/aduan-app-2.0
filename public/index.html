@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aduan — Citizen App</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%232C5AA0'/%3E%3Cpath d='M24 9 L39 20H34V38H14V20H9L24 9Z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <style>
@@ -122,6 +123,62 @@
   .asset-dist{font-family:var(--font-mono); font-size:11px; font-weight:500; color:var(--brand-dark); background:var(--brand-tint); border-radius:20px; padding:4px 9px; flex-shrink:0;}
   .asset-flag{font-size:9.5px; font-family:var(--font-mono); color:var(--warn-ink); background:var(--warn-tint); border-radius:20px; padding:2px 7px; margin-top:4px; display:inline-block;}
 
+  /* ---------------- full-bleed location picker ---------------- */
+  /* The picker takes over the whole body: map fills the screen, and the
+     registry carousel floats over it. Panning is done by translating
+     .map-world inside the fixed .map-viewport. */
+  .app-body.bleed{padding:0; position:relative; overflow:hidden;}
+  .map-viewport{position:absolute; inset:0; overflow:hidden; background:var(--surface-alt);}
+  .map-world{
+    position:absolute; top:0; left:0; will-change:transform;
+    transition:transform .55s cubic-bezier(.22,.61,.36,1);
+  }
+  .map-fab{
+    position:absolute; z-index:5; width:44px; height:44px; border-radius:14px; background:var(--surface);
+    border:1px solid var(--line); box-shadow:var(--shadow); display:flex; align-items:center; justify-content:center;
+    color:var(--brand-dark); cursor:pointer; padding:0;
+  }
+  .map-fab.locate{right:14px; top:14px;}
+  .map-fab.locate.busy{opacity:.6; cursor:default;}
+  .map-note-float{
+    position:absolute; z-index:5; left:14px; right:70px; top:14px; font-size:11.5px; line-height:1.35;
+    padding:8px 11px; border-radius:12px; box-shadow:var(--shadow);
+  }
+  .map-marker.is-active{
+    background:var(--brand); color:#fff; border-color:var(--brand-dark);
+    width:34px; height:34px; z-index:3; transition:width .2s ease, height .2s ease;
+  }
+  .map-marker{transition:width .2s ease, height .2s ease;}
+
+  .outlet-dock{position:absolute; z-index:6; left:0; right:0; bottom:0; padding-bottom:12px;
+    background:linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,.05) 42%, rgba(0,0,0,.09) 100%);}
+  .dock-attrib{font-size:9px; color:var(--ink-muted); padding:0 18px 2px; text-shadow:0 1px 2px rgba(255,255,255,.8);}
+  .dock-attrib a{color:inherit;}
+  .outlet-strip{
+    display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; padding:6px 8% 4px;
+    scrollbar-width:none; -webkit-overflow-scrolling:touch;
+  }
+  .outlet-strip::-webkit-scrollbar{display:none;}
+  .outlet-card{
+    flex:0 0 84%; scroll-snap-align:center; background:var(--surface); border:1px solid var(--line);
+    border-radius:22px; box-shadow:var(--shadow); padding:13px 14px 14px; text-align:left;
+    transition:border-color .2s ease, transform .2s ease; transform:scale(.97);
+  }
+  .outlet-card.is-active{border-color:var(--brand); transform:scale(1);}
+  .outlet-preview{
+    height:82px; border-radius:15px; background:var(--brand-tint); color:var(--brand);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; margin-bottom:11px;
+  }
+  .outlet-preview.zone{background:var(--warn-tint); color:var(--warn-ink);}
+  .outlet-preview .ptype{font-family:var(--font-mono); font-size:10px; letter-spacing:.06em; text-transform:uppercase;}
+  .outlet-head{display:flex; align-items:baseline; gap:10px;}
+  .outlet-name{flex:1; min-width:0; font-size:15px; font-weight:700; color:var(--ink); letter-spacing:-.01em;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .outlet-dist{font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--brand); flex-shrink:0;}
+  .outlet-meta{display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin:5px 0 11px; font-size:11.5px; color:var(--ink-muted);}
+  .outlet-meta .sep{color:var(--line);}
+  .outlet-meta .zone{font-family:var(--font-mono); font-size:10.5px; color:var(--ink-faint);}
+
   .type-row{
     display:flex; align-items:center; justify-content:space-between; padding:14px 12px; border-radius:14px;
     cursor:pointer; width:100%; background:none; border:none; text-align:left; margin-bottom:3px;
@@ -208,7 +265,7 @@
       case 'zone': default: return '<svg '+c+'><path d="M12 3l9 18H3z"/><line x1="12" y1="10" x2="12" y2="15"/><circle cx="12" cy="18.1" r=".7" fill="currentColor" stroke="none"/></svg>';
     }
   }
-  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(m){ return {'&':'&lt;','>':'&gt;','"':'&quot;','&':'&amp;'}[m]; }); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(m){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]; }); }
 
   var TYPE_NAMES = {streetlight:'Lampu Jalan', cctv:'CCTV', drainage:'Perparitan', bin:'Tong Sampah', road:'Jalan Raya', tree:'Pokok', park:'Kemudahan Taman', zone:'Laporan Kawasan/Zon'};
 
@@ -272,11 +329,31 @@
       MAP_ASSETS = rows.map(function(a){
         return { id:a.id, type:a.type, street:a.street, zoneId:a.zone_id, x:Number(a.map_x), y:Number(a.map_y) };
       });
-    }).catch(function(){ /* keep MAP_ASSETS empty — nearby-assets screen falls back to "not listed" */ })
+    }).catch(function(){ /* keep MAP_ASSETS empty — picker falls back to the area-report card */ })
       .then(function(){
         assetsLoaded = true;
-        if(state.screen==='map' || state.screen==='assets') render();
+        if(state.screen==='pick') render();
       });
+  }
+
+  // Zone/area names for the picker cards — the CAFM registry hierarchy
+  // (areas → zones → asset) is what the citizen is really choosing from.
+  var ZONES = {};
+  function loadZones(){
+    return fetch('/api/zones').then(function(res){
+      if(!res.ok) throw new Error('http_'+res.status);
+      return res.json();
+    }).then(function(rows){
+      rows.forEach(function(z){
+        ZONES[z.id] = { name: z.name, area: (z.areas && z.areas.name) || null };
+      });
+      if(state.screen==='pick') render();
+    }).catch(function(){ /* cards just omit the zone line */ });
+  }
+  function zoneLabel(zoneId){
+    var z = ZONES[zoneId];
+    if(!z) return zoneId || '';
+    return z.area ? z.area + ' · ' + z.name : z.name;
   }
   var TILE_ZOOM = 17, TILE_TOPLEFT_X = 102111, TILE_TOPLEFT_Y = 63578;
   var TILES = [
@@ -325,11 +402,11 @@
       openAssetIds = new Set(
         rows.filter(function(w){ return w.status !== 'resolved' && w.asset_id; }).map(function(w){ return w.asset_id; })
       );
-      if(state.screen === 'assets') render();
+      if(state.screen === 'pick') render();
     }).catch(function(){ /* keep last-known flags on network failure */ });
   }
-  function goToAssets(){
-    state.screen = 'assets';
+  function goToPick(){
+    state.screen = 'pick';
     render();
     refreshOpenAssets();
   }
@@ -348,7 +425,7 @@
   }
 
   var state = {
-    screen:'map', pin:{x:50,y:48}, zoneFallback:false, selectedAsset:null, complaintType:null,
+    screen:'pick', pickIndex:0, pin:{x:50,y:48}, zoneFallback:false, selectedAsset:null, complaintType:null,
     photoDataUrl:null, remark:'', citizenName:'', citizenPhone:'', lastComplaintId:null, mySubmissions:[],
     locating:false, locateError:null, gpsAccuracy:null, gpsOutside:false,
     submitting:false, submitError:null, lastWo:null,
@@ -358,12 +435,12 @@
   function stopTracking(){ if(trackInterval){ clearInterval(trackInterval); trackInterval = null; } }
 
   function dist(a,b){ var dx=a.x-b.x, dy=a.y-b.y; return Math.sqrt(dx*dx+dy*dy); }
-  function nearbyAssets(){
+  // The picker offers the whole registry, nearest first — the citizen can
+  // still reach a farther asset by swiping rather than being cut off at 170m.
+  function pickList(){
     return MAP_ASSETS
       .map(function(a){ return Object.assign({}, a, {meters: Math.round(dist(a, state.pin)*3.1)}); })
-      .filter(function(a){ return a.meters<=170; })
-      .sort(function(a,b){ return a.meters-b.meters; })
-      .slice(0,6);
+      .sort(function(a,b){ return a.meters-b.meters; });
   }
   function findTaxRow(type, label){
     var rows = TAXONOMY[type] || [];
@@ -415,7 +492,7 @@
     }
   }
 
-  var STEP_ORDER = ['map','assets','type','details'];
+  var STEP_ORDER = ['pick','type','details'];
   function renderProgress(){
     var idx = STEP_ORDER.indexOf(state.screen);
     var pb = document.getElementById('progressBar');
@@ -427,114 +504,279 @@
     renderProgress();
     var body = document.getElementById('appBody');
     var foot = document.getElementById('appFooter');
-    if(state.screen==='map') return renderMap(body, foot);
-    if(state.screen==='assets') return renderAssets(body, foot);
+    // The picker owns its own DOM between renders (see renderPick) so a
+    // background data refresh can't interrupt a swipe or a map pan.
+    if(state.screen!=='pick') pickMounted = null;
+    body.classList.toggle('bleed', state.screen==='pick');
+    // The picker's confirm button lives on the active card, so the shared
+    // footer would just be an empty bar under the map.
+    foot.style.display = state.screen==='pick' ? 'none' : '';
+    if(state.screen==='pick') return renderPick(body, foot);
     if(state.screen==='type') return renderType(body, foot);
     if(state.screen==='details') return renderDetails(body, foot);
     if(state.screen==='confirm') return renderConfirm(body, foot);
     if(state.screen==='track') return renderTrack(body, foot);
   }
 
-  function renderMap(body, foot){
-    var tilesHtml = TILES.map(function(t){ return '<img src="'+t+'" alt="" draggable="false">'; }).join('');
-    var markers = MAP_ASSETS.map(function(a){
-      return '<div class="map-marker" style="left:'+a.x+'%;top:'+a.y+'%" title="'+a.id+'">'+icon(a.type,13)+'</div>';
-    }).join('');
-    var noteHtml = '';
-    if(state.locating){
-      noteHtml = '<div class="locate-note info">Mengesan lokasi anda…</div>';
-    } else if(state.locateError){
-      noteHtml = '<div class="locate-note err">'+esc(state.locateError)+'</div>';
-    } else if(state.gpsOutside){
-      noteHtml = '<div class="locate-note info">Lokasi GPS anda berada di luar kawasan demo — pin dilaraskan ke tepi peta. Sila laraskan secara manual jika perlu.</div>';
-    } else if(state.gpsAccuracy != null){
-      noteHtml = '<div class="locate-note ok">Lokasi dikesan — ketepatan ±'+Math.round(state.gpsAccuracy)+'m</div>';
-    }
-    body.innerHTML =
-      '<div class="eyebrow">Langkah 1 daripada 4</div>'+
-      '<div class="screen-title">Di mana masalahnya?</div>'+
-      '<div class="screen-sub">Ketik "Guna lokasi semasa" untuk kesan GPS peranti anda, atau ketik peta untuk melaraskan pin secara manual.</div>'+
-      '<div class="locate-row"><button class="chip-btn" id="locateBtn">'+locateIcon()+' '+(state.locating?'Mengesan…':'Guna lokasi semasa')+'</button></div>'+
-      noteHtml+
-      '<div class="map-canvas" id="mapCanvas"><div class="map-tiles">'+tilesHtml+'</div>'+markers+
-        '<div class="map-accuracy" style="left:'+state.pin.x+'%;top:'+state.pin.y+'%"></div>'+
-        '<div class="map-pin" style="left:'+state.pin.x+'%;top:'+state.pin.y+'%">'+
-          '<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22s7-7.4 7-13a7 7 0 1 0-14 0c0 5.6 7 13 7 13z"/><circle cx="12" cy="9" r="2.6" fill="var(--surface)"/></svg>'+
-        '</div>'+
-      '</div>'+
-      '<div class="map-attribution">Jubin peta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>'+
-      '<div class="map-hint">'+(assetsLoaded ? nearbyAssets().length+' aset berdaftar dalam lingkungan ~170m' : 'Memuatkan daftar aset…')+'</div>';
-    document.getElementById('mapCanvas').onclick = function(e){
-      var r = e.currentTarget.getBoundingClientRect();
-      state.pin = {x:Math.max(4,Math.min(96,(e.clientX-r.left)/r.width*100)), y:Math.max(4,Math.min(96,(e.clientY-r.top)/r.height*100))};
-      state.locateError = null; state.gpsAccuracy = null; state.gpsOutside = false;
-      render();
-    };
-    document.getElementById('locateBtn').onclick = function(){
-      if(state.locating) return;
-      if(!navigator.geolocation){
-        state.locateError = 'Pelayar ini tidak menyokong pengesanan lokasi.';
-        render(); return;
-      }
-      state.locating = true; state.locateError = null; render();
-      navigator.geolocation.getCurrentPosition(function(pos){
-        var proj = projectLatLon(pos.coords.latitude, pos.coords.longitude);
-        var outside = proj.xPct < -8 || proj.xPct > 108 || proj.yPct < -8 || proj.yPct > 108;
-        state.pin = { x: Math.max(2, Math.min(98, proj.xPct)), y: Math.max(2, Math.min(98, proj.yPct)) };
-        state.gpsAccuracy = pos.coords.accuracy;
-        state.gpsOutside = outside;
-        state.locating = false; state.locateError = null;
-        render();
-      }, function(err){
-        state.locating = false;
-        if(err.code === err.PERMISSION_DENIED) state.locateError = 'Akses lokasi ditolak — benarkan kebenaran lokasi pada pelayar, atau laraskan pin secara manual.';
-        else if(err.code === err.TIMEOUT) state.locateError = 'Pengesanan lokasi tamat masa — cuba lagi atau laraskan pin secara manual.';
-        else state.locateError = 'Tidak dapat mengesan lokasi — laraskan pin secara manual.';
-        render();
-      }, { enableHighAccuracy:true, timeout:8000, maximumAge:0 });
-    };
-    foot.innerHTML = '<button class="btn btn-primary" id="confirmLoc">Gunakan lokasi ini</button>';
-    document.getElementById('confirmLoc').onclick = function(){ goToAssets(); };
-  }
-  function locateIcon(){
-    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+  /* ---------------- Step 1: full-bleed registry picker ----------------
+     Modelled on a store-locator: the map owns the whole screen and the
+     CAFM registry (area · zone · asset) rides a swipeable carousel over it.
+     Swiping a card pans the map to that asset; confirming a card drops the
+     citizen into the existing per-asset complaint flow. The picker builds
+     its DOM once and mutates it afterwards, so a background data refresh
+     never interrupts a swipe or a pan mid-animation. */
+  var WORLD_SCALE = 2.4;
+  var pickMounted = null;  // signature of the currently mounted DOM
+  var pickEls = null;      // cached refs so swipes don't re-query
+
+  function pickItems(){
+    var items = pickList().map(function(a){ return { kind:'asset', asset:a }; });
+    items.push({ kind:'zone' });
+    return items;
   }
 
-  function renderAssets(body, foot){
-    var list = nearbyAssets();
+  function renderPick(body, foot){
+    var items = pickItems();
+    var sig = items.map(function(it){
+      return it.kind==='asset' ? it.asset.id+':'+it.asset.meters+(openAssetIds.has(it.asset.id)?'!':'') : 'zone';
+    }).join('|') + '#' + (assetsLoaded?'1':'0') + '#' + Object.keys(ZONES).length + '#' + noteKey();
+
+    // Same data as what's already on screen — leave the live DOM alone.
+    if(pickMounted === sig && pickEls && body.contains(pickEls.viewport)) return;
+    pickMounted = sig;
+
+    var tilesHtml = TILES.map(function(t){ return '<img src="'+t+'" alt="" draggable="false">'; }).join('');
+    var markers = items.map(function(it, i){
+      if(it.kind!=='asset') return '';
+      var a = it.asset;
+      return '<button class="map-marker" data-idx="'+i+'" style="left:'+a.x+'%;top:'+a.y+'%" title="'+esc(a.id)+'">'+icon(a.type,13)+'</button>';
+    }).join('');
+    var pinHtml = state.gpsAccuracy != null
+      ? '<div class="map-accuracy" style="left:'+state.pin.x+'%;top:'+state.pin.y+'%"></div>'+
+        '<div class="map-pin" style="left:'+state.pin.x+'%;top:'+state.pin.y+'%">'+
+          '<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22s7-7.4 7-13a7 7 0 1 0-14 0c0 5.6 7 13 7 13z"/><circle cx="12" cy="9" r="2.6" fill="var(--surface)"/></svg>'+
+        '</div>'
+      : '';
+
     body.innerHTML =
-      '<div class="eyebrow">Langkah 2 daripada 4</div>'+
-      '<div class="screen-title">Aset berhampiran</div>'+
-      '<div class="screen-sub">Paling hampir dahulu — pilih aset berkaitan aduan anda.</div>'+
-      list.map(function(a){
-        return '<button class="asset-card" data-id="'+a.id+'">'+
-          '<span class="asset-thumb">'+icon(a.type,18)+'</span>'+
-          '<span class="asset-info">'+
-            '<div class="name">'+typeLabel(a.type)+' '+a.id+'</div>'+
-            '<div class="street">'+a.street+'</div>'+
-            (openAssetIds.has(a.id) ? '<span class="asset-flag">Tiket terbuka sudah wujud</span>' : '')+
-          '</span>'+
-          '<span class="asset-dist">'+a.meters+'m</span>'+
-        '</button>';
-      }).join('') +
-      (list.length===0 ? '<div style="text-align:center;color:var(--ink-faint);padding:20px 0;font-size:13px">'+(assetsLoaded ? 'Tiada aset berdaftar dijumpai berhampiran.' : 'Memuatkan daftar aset…')+'</div>' : '')+
-      '<button class="btn-text" id="notListed">Isu saya tiada dalam senarai →</button>';
-    Array.prototype.forEach.call(body.querySelectorAll('.asset-card'), function(el){
-      el.onclick = function(){
-        state.selectedAsset = MAP_ASSETS.find(function(a){ return a.id===el.getAttribute('data-id'); });
-        state.zoneFallback = false; state.screen='type'; render();
-      };
+      '<div class="map-viewport" id="mapViewport">'+
+        '<div class="map-world" id="mapWorld">'+
+          '<div class="map-tiles">'+tilesHtml+'</div>'+
+          markers+ pinHtml+
+        '</div>'+
+        noteFloatHtml()+
+        '<button class="map-fab locate'+(state.locating?' busy':'')+'" id="locateFab" title="Guna lokasi semasa" aria-label="Guna lokasi semasa">'+crosshairIcon()+'</button>'+
+        '<div class="outlet-dock" id="outletDock">'+
+          '<div class="dock-attrib">Jubin peta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>'+
+          '<div class="outlet-strip" id="outletStrip">'+ items.map(cardHtml).join('') +'</div>'+
+        '</div>'+
+      '</div>';
+
+    pickEls = {
+      viewport: document.getElementById('mapViewport'),
+      world: document.getElementById('mapWorld'),
+      strip: document.getElementById('outletStrip'),
+      dock: document.getElementById('outletDock'),
+      cards: [].slice.call(body.querySelectorAll('.outlet-card')),
+      markers: [].slice.call(body.querySelectorAll('.map-marker')),
+      items: items,
+      world_px: 0
+    };
+
+    sizeWorld();
+    if(state.pickIndex >= items.length) state.pickIndex = 0;
+    setActive(state.pickIndex, { instant:true, scroll:true });
+
+    var raf = null;
+    pickEls.strip.addEventListener('scroll', function(){
+      if(raf) return;
+      raf = requestAnimationFrame(function(){
+        raf = null;
+        var i = nearestCardIndex();
+        if(i >= 0 && i !== state.pickIndex) setActive(i, {});
+      });
     });
-    document.getElementById('notListed').onclick = function(){ state.zoneFallback=true; state.screen='type'; render(); };
-    foot.innerHTML = '<button class="btn btn-ghost" id="backBtn">Kembali ke peta</button>';
-    document.getElementById('backBtn').onclick = function(){ state.screen='map'; render(); };
+
+    pickEls.markers.forEach(function(el){
+      el.onclick = function(){ scrollToIndex(Number(el.getAttribute('data-idx'))); };
+    });
+
+    pickEls.cards.forEach(function(card, i){
+      var btn = card.querySelector('.pick-confirm');
+      if(btn) btn.onclick = function(){ confirmPick(i); };
+      // Tapping a card that isn't centred brings it to the centre first.
+      card.addEventListener('click', function(e){
+        if(e.target.closest('.pick-confirm')) return;
+        if(i !== state.pickIndex) scrollToIndex(i);
+      });
+    });
+
+    document.getElementById('locateFab').onclick = function(){ locateNow(); };
+    if(!pickResizeBound){
+      window.addEventListener('resize', function(){
+        if(state.screen!=='pick' || !pickEls) return;
+        sizeWorld(); setActive(state.pickIndex, { instant:true, scroll:true });
+      });
+      pickResizeBound = true;
+    }
+    foot.innerHTML = '';
+  }
+  var pickResizeBound = false;
+
+  function noteKey(){
+    if(state.locating) return 'locating';
+    if(state.locateError) return 'err:'+state.locateError;
+    if(state.gpsOutside) return 'outside';
+    if(state.gpsAccuracy != null) return 'acc:'+Math.round(state.gpsAccuracy);
+    return 'idle';
+  }
+  function noteFloatHtml(){
+    var cls = 'info', msg;
+    if(state.locating){ msg = 'Mengesan lokasi anda…'; }
+    else if(state.locateError){ cls = 'err'; msg = state.locateError; }
+    else if(state.gpsOutside){ msg = 'Lokasi GPS anda di luar kawasan demo — senarai disusun dari tengah peta.'; }
+    else if(state.gpsAccuracy != null){ cls = 'ok'; msg = 'Lokasi dikesan — ketepatan ±'+Math.round(state.gpsAccuracy)+'m'; }
+    else { msg = 'Leret kad di bawah untuk pilih lokasi berdaftar.'; }
+    return '<div class="map-note-float locate-note '+cls+'">'+esc(msg)+'</div>';
+  }
+
+  function cardHtml(it){
+    if(it.kind === 'zone'){
+      return '<div class="outlet-card" data-kind="zone">'+
+        '<div class="outlet-preview zone">'+icon('zone',24)+'<span class="ptype">Kawasan / Zon</span></div>'+
+        '<div class="outlet-head"><span class="outlet-name">Isu saya tiada dalam senarai</span></div>'+
+        '<div class="outlet-meta">Laporan kawasan — dihantar ke pasukan zon, bukan aset tertentu.</div>'+
+        '<button class="btn btn-primary pick-confirm">Laporkan kawasan ini</button>'+
+      '</div>';
+    }
+    var a = it.asset;
+    var zl = zoneLabel(a.zoneId);
+    return '<div class="outlet-card" data-kind="asset" data-id="'+esc(a.id)+'">'+
+      '<div class="outlet-preview">'+icon(a.type,26)+'<span class="ptype">'+esc(typeLabel(a.type))+'</span></div>'+
+      '<div class="outlet-head">'+
+        '<span class="outlet-name">'+esc(typeLabel(a.type)+' '+a.id)+'</span>'+
+        (state.gpsAccuracy != null ? '<span class="outlet-dist">'+a.meters+'m</span>' : '')+
+      '</div>'+
+      '<div class="outlet-meta">'+
+        '<span>'+esc(a.street||'')+'</span>'+
+        (zl ? '<span class="sep">·</span><span class="zone">'+esc(zl)+'</span>' : '')+
+        (openAssetIds.has(a.id) ? '<span class="asset-flag">Tiket terbuka sudah wujud</span>' : '')+
+      '</div>'+
+      '<button class="btn btn-primary pick-confirm">Pilih lokasi ini</button>'+
+    '</div>';
+  }
+
+  function sizeWorld(){
+    if(!pickEls) return;
+    var vw = pickEls.viewport.clientWidth, vh = pickEls.viewport.clientHeight;
+    var px = Math.round(Math.max(vw, vh) * WORLD_SCALE);
+    pickEls.world_px = px;
+    pickEls.world.style.width = px+'px';
+    pickEls.world.style.height = px+'px';
+  }
+
+  // Centres a point (given as % of the world square) in the map area that
+  // isn't covered by the card dock.
+  function panToPct(xPct, yPct, instant){
+    if(!pickEls || !pickEls.world_px) return;
+    var W = pickEls.world_px;
+    var vw = pickEls.viewport.clientWidth, vh = pickEls.viewport.clientHeight;
+    var dockH = pickEls.dock ? pickEls.dock.offsetHeight : 0;
+    var cx = vw/2, cy = Math.max(70, (vh - dockH)/2);
+    var tx = Math.min(0, Math.max(vw - W, cx - xPct/100*W));
+    var ty = Math.min(0, Math.max(vh - W, cy - yPct/100*W));
+    var w = pickEls.world;
+    if(instant){
+      var prev = w.style.transition;
+      w.style.transition = 'none';
+      w.style.transform = 'translate('+tx+'px,'+ty+'px)';
+      void w.offsetWidth;             // flush so the next pan animates
+      w.style.transition = prev || '';
+    } else {
+      w.style.transform = 'translate('+tx+'px,'+ty+'px)';
+    }
+  }
+
+  function setActive(i, opts){
+    if(!pickEls) return;
+    opts = opts || {};
+    var it = pickEls.items[i];
+    if(!it) return;
+    state.pickIndex = i;
+    pickEls.cards.forEach(function(c, ci){ c.classList.toggle('is-active', ci===i); });
+    pickEls.markers.forEach(function(m){
+      m.classList.toggle('is-active', Number(m.getAttribute('data-idx'))===i);
+    });
+    var pt = it.kind==='asset' ? { x:it.asset.x, y:it.asset.y } : state.pin;
+    panToPct(pt.x, pt.y, !!opts.instant);
+    if(opts.scroll) scrollToIndex(i, true);
+  }
+
+  function nearestCardIndex(){
+    if(!pickEls) return -1;
+    var mid = pickEls.strip.scrollLeft + pickEls.strip.clientWidth/2;
+    var best = -1, bestD = Infinity;
+    pickEls.cards.forEach(function(c, i){
+      var d = Math.abs(c.offsetLeft + c.offsetWidth/2 - mid);
+      if(d < bestD){ bestD = d; best = i; }
+    });
+    return best;
+  }
+  function scrollToIndex(i, instant){
+    if(!pickEls) return;
+    var c = pickEls.cards[i];
+    if(!c) return;
+    var left = c.offsetLeft - (pickEls.strip.clientWidth - c.offsetWidth)/2;
+    pickEls.strip.scrollTo({ left: left, behavior: instant ? 'auto' : 'smooth' });
+  }
+
+  function confirmPick(i){
+    var it = pickEls && pickEls.items[i];
+    if(!it) return;
+    if(it.kind === 'zone'){
+      state.zoneFallback = true; state.selectedAsset = null;
+    } else {
+      state.selectedAsset = MAP_ASSETS.find(function(a){ return a.id === it.asset.id; }) || it.asset;
+      state.zoneFallback = false;
+    }
+    state.screen = 'type';
+    render();
+  }
+
+  function locateNow(){
+    if(state.locating) return;
+    if(!navigator.geolocation){
+      state.locateError = 'Pelayar ini tidak menyokong pengesanan lokasi.';
+      render(); return;
+    }
+    state.locating = true; state.locateError = null; render();
+    navigator.geolocation.getCurrentPosition(function(pos){
+      var proj = projectLatLon(pos.coords.latitude, pos.coords.longitude);
+      var outside = proj.xPct < -8 || proj.xPct > 108 || proj.yPct < -8 || proj.yPct > 108;
+      state.pin = { x: Math.max(2, Math.min(98, proj.xPct)), y: Math.max(2, Math.min(98, proj.yPct)) };
+      state.gpsAccuracy = pos.coords.accuracy;
+      state.gpsOutside = outside;
+      state.locating = false; state.locateError = null;
+      state.pickIndex = 0;           // list re-sorts by distance — show the nearest
+      render();
+    }, function(err){
+      state.locating = false;
+      if(err.code === err.PERMISSION_DENIED) state.locateError = 'Akses lokasi ditolak — benarkan kebenaran lokasi, atau pilih lokasi secara manual.';
+      else if(err.code === err.TIMEOUT) state.locateError = 'Pengesanan lokasi tamat masa — cuba lagi atau pilih secara manual.';
+      else state.locateError = 'Tidak dapat mengesan lokasi — pilih secara manual.';
+      render();
+    }, { enableHighAccuracy:true, timeout:8000, maximumAge:0 });
+  }
+
+  function crosshairIcon(){
+    return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="8"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg>';
   }
 
   function renderType(body, foot){
     var type = state.zoneFallback ? 'zone' : state.selectedAsset.type;
     var rows = TAXONOMY[type];
     body.innerHTML =
-      '<div class="eyebrow">Langkah 3 daripada 4</div>'+
+      '<div class="eyebrow">Langkah 2 daripada 3</div>'+
       '<div class="screen-title">'+(state.zoneFallback ? 'Apakah bahayanya?' : 'Apakah masalahnya?')+'</div>'+
       '<div class="screen-sub">'+(state.zoneFallback
         ? 'Tidak dikaitkan dengan aset tertentu — dihantar ke pasukan kawasan/zon.'
@@ -553,13 +795,13 @@
       };
     });
     foot.innerHTML = '<button class="btn btn-ghost" id="backBtn">Kembali</button>';
-    document.getElementById('backBtn').onclick = function(){ goToAssets(); };
+    document.getElementById('backBtn').onclick = function(){ goToPick(); };
   }
 
   function renderDetails(body, foot){
     var name = state.zoneFallback ? 'Laporan kawasan/zon' : (typeLabel(state.selectedAsset.type)+' '+state.selectedAsset.id);
     body.innerHTML =
-      '<div class="eyebrow">Langkah 4 daripada 4</div>'+
+      '<div class="eyebrow">Langkah 3 daripada 3</div>'+
       '<div class="screen-title">Tambah gambar</div>'+
       '<div class="screen-sub">Gambar diperlukan untuk pengesahan oleh pegawai.</div>'+
       '<div class="summary-card"><div class="name">'+esc(name)+'</div><div class="meta">'+esc(state.complaintType)+'</div></div>'+
@@ -676,13 +918,15 @@
 
   function resetFlow(){
     stopTracking();
-    state.screen='map'; state.selectedAsset=null; state.zoneFallback=false;
+    state.screen='pick'; state.pickIndex=0; state.selectedAsset=null; state.zoneFallback=false;
     state.complaintType=null; state.photoDataUrl=null; state.remark='';
     state.submitError=null; state.trackWo=null; state.trackError=null;
   }
 
   render();
   loadAssets();
+  loadZones();
+  refreshOpenAssets();
 })();
 </script>
 
