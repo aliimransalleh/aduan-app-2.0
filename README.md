@@ -18,7 +18,7 @@ public/index.html       Citizen app — full-screen map + swipeable registry car
                          complaint type → photo → submit → live status tracking
 public/dashboard.html   Command-centre dashboard — live work-order queue, SLA
                          countdowns, filters, status drawer, asset registry tree
-public/vendor/          Leaflet 1.9.4 (vendored, not a CDN dependency)
+public/vendor/          MapLibre GL 4.7.1 (vendored, not a CDN dependency)
 worker/index.js         Cloudflare Worker API (/api/complaints, .../:id, .../:id/advance)
                          — the only thing that holds the Supabase key
 wrangler.toml           Worker + static-assets config
@@ -29,12 +29,29 @@ call the Worker's `/api/*` endpoints. The Worker is the only piece with database
 credentials — it talks to Supabase's REST API server-side and never exposes the key to
 the browser.
 
-The citizen app's first step is a store-locator-style picker: a real Leaflet map fills the
+The citizen app's first step is a store-locator-style picker: a real vector map fills the
 screen with the council's registered assets as pins, and the CAFM registry rides a
 swipeable carousel over it. Swiping a card flies the map to that asset; confirming one
-enters the per-asset complaint flow. Leaflet is served from `public/vendor/` rather than a
-CDN, so the app has no third-party runtime dependency. The shell is sized in `dvh` with
-safe-area insets, so it fits one screen exactly on any phone without the page scrolling.
+enters the per-asset complaint flow. The shell is sized in `dvh` with safe-area insets, so
+it fits one screen exactly on any phone without the page scrolling.
+
+### Basemap
+
+MapLibre GL (vendored in `public/vendor/`, not a CDN) rendering
+[OpenFreeMap](https://openfreemap.org/)'s `positron` style. OpenFreeMap needs no API key,
+is free for commercial use, sets no rate limits, and can be self-hosted — which is why it
+was picked over the alternatives:
+
+- **OSM's standard raster tiles** are fine for a prototype but OSMF's tile usage policy
+  rules them out for a real deployment.
+- **CARTO** basemaps now return watermarked "API KEY REQUIRED" tiles without an account.
+- **MapTiler / Stadia / Thunderforest** have decent free tiers but require an API key,
+  cap monthly views, and generally restrict commercial use — awkward for a template
+  handed to different councils.
+
+The muted `positron` style is deliberate: it keeps the basemap quiet so the asset pins and
+the cards carry the screen. To change it, or to point at a self-hosted tile server, edit
+the single `MAP_STYLE` constant in `public/index.html`.
 
 ### Backend (Supabase)
 
@@ -113,10 +130,11 @@ A GitHub Actions workflow (`.github/workflows/deploy.yml`) auto-deploys on push 
 - **Photos** are capped client-side (~1000px, JPEG q0.72, ~900KB) and stored inline as a
   `photo_data_url` column — fine for a prototype's data volume, would move to object
   storage (R2 / Supabase Storage) before any real launch.
-- **Map tiles come straight from `tile.openstreetmap.org`**, which is fine for a
-  low-traffic prototype but is against OSMF's tile usage policy for a real deployment.
-  A public rollout needs its own tile source (MapTiler, Mapbox, Stadia, or self-hosted).
-  It's a one-line change — the `L.tileLayer` URL in `public/index.html`.
+- **Basemap tiles come from OpenFreeMap's public service.** That is licensed for this use
+  (no key, commercial OK, no rate limit), so it's rollout-safe as-is — but it's still a
+  third-party dependency, and a council that wants no external calls at all should
+  self-host. Protomaps `.pmtiles` in R2 behind this same Worker is the natural route,
+  and it stays inside R2's free tier for a Malaysia-sized extract.
 - Deployed on the `workers.dev` subdomain — no custom domain configured yet.
 
 ## Provenance

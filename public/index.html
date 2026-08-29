@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Aduan — Citizen App</title>
-<link rel="stylesheet" href="/vendor/leaflet.css">
+<link rel="stylesheet" href="/vendor/maplibre-gl.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%232C5AA0'/%3E%3Cpath d='M24 9 L39 20H34V38H14V20H9L24 9Z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -124,32 +124,35 @@
   .asset-flag{font-size:9.5px; font-family:var(--font-mono); color:var(--warn-ink); background:var(--warn-tint); border-radius:20px; padding:2px 7px; margin-top:4px; display:inline-block;}
 
   /* ---------------- full-bleed location picker ---------------- */
-  /* The picker takes over the whole body: a real Leaflet map fills the
-     screen and the registry carousel floats over it. */
+  /* The picker takes over the whole body: a real MapLibre vector map fills
+     the screen and the registry carousel floats over it. */
   .app-body.bleed{padding:0; position:relative; overflow:hidden;}
   .map-viewport{position:absolute; inset:0; overflow:hidden; background:var(--surface-alt);}
-  /* Leaflet owns the whole viewport; our chrome sits above it. */
-  #leafletMap{position:absolute; inset:0; z-index:0; background:var(--surface-alt);}
-  .leaflet-container{font-family:var(--font-body);}
+  /* The map owns the whole viewport; our chrome sits above it. */
+  #glMap{position:absolute; inset:0; z-index:0; background:var(--surface-alt);}
+  .maplibregl-map{font-family:var(--font-body);}
   /* Attribution has to stay legible, so lift it clear of the card dock. */
-  .leaflet-bottom.leaflet-right{bottom:calc(var(--dock-h, 170px) - 4px);}
-  .leaflet-control-attribution{
+  .maplibregl-ctrl-bottom-right{bottom:calc(var(--dock-h, 170px) - 6px);}
+  .maplibregl-ctrl-attrib{
     font-size:9px !important; background:rgba(255,255,255,.78) !important;
     padding:1px 6px !important; border-radius:6px 0 0 6px;
   }
-  /* Keep zoom buttons clear of the floating header, and drop Leaflet's grey
-     bar chrome for the app's own button styling. */
-  .leaflet-top.leaflet-left{top:calc(var(--head-h, 88px) + 6px); left:8px;}
-  .leaflet-control-zoom{border:none !important; box-shadow:none !important;}
-  .leaflet-control-zoom a{
-    border-radius:12px !important; color:var(--brand-dark) !important;
-    width:38px !important; height:38px !important; line-height:36px !important;
-    background:var(--surface) !important; border:1px solid var(--line) !important;
-    box-shadow:var(--shadow); margin-bottom:6px;
+  .maplibregl-ctrl-attrib-button{display:none !important;}
+  /* Keep zoom buttons clear of the floating header, and swap MapLibre's
+     default control chrome for the app's own button styling. */
+  .maplibregl-ctrl-top-left{top:calc(var(--head-h, 88px) + 6px); left:8px;}
+  .maplibregl-ctrl-group{
+    background:none !important; border:none !important; box-shadow:none !important; border-radius:0 !important;
   }
-  .leaflet-control-zoom a:hover{background:var(--surface-alt) !important;}
-  /* Asset pins: our own SVG markers, not Leaflet's default image icons. */
-  .pin-wrap{background:none !important; border:none !important;}
+  .maplibregl-ctrl-group button{
+    width:38px !important; height:38px !important; border-radius:12px !important;
+    background:var(--surface) !important; border:1px solid var(--line) !important;
+    box-shadow:var(--shadow); margin-bottom:6px; color:var(--brand-dark);
+  }
+  .maplibregl-ctrl-group button:hover{background:var(--surface-alt) !important;}
+  .maplibregl-ctrl-group button+button{border-top:1px solid var(--line) !important;}
+  /* Asset pins: our own SVG markers, not the library's defaults. */
+  .pin-wrap{cursor:pointer;}
   .pin{
     width:26px; height:26px; border-radius:50%; background:var(--surface); border:1.5px solid var(--brand);
     color:var(--brand); display:flex; align-items:center; justify-content:center;
@@ -305,7 +308,7 @@
 </div>
 
 
-<script src="/vendor/leaflet.js"></script>
+<script src="/vendor/maplibre-gl.js"></script>
 <script>
 (function(){
   "use strict";
@@ -581,14 +584,19 @@
   }
 
   /* ---------------- Step 1: full-bleed registry picker ----------------
-     A real slippy map (Leaflet + OpenStreetMap) fills the screen and the CAFM
+     A real vector map (MapLibre + OpenFreeMap) fills the screen and the CAFM
      registry rides a swipeable carousel over it. Swiping a card flies the map
      to that asset; confirming drops the citizen into the per-asset flow.
      The picker builds its DOM once and mutates it afterwards, so a background
      data refresh never interrupts a swipe or a map animation. */
+  // OpenFreeMap: no API key, free for commercial use, no rate limit, and
+  // self-hostable — swap this URL for your own tile server to cut the last
+  // third-party runtime dependency.
+  var MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
   var pickMounted = null;  // signature of the currently mounted DOM
   var pickEls = null;      // cached refs so swipes don't re-query
-  var lmap = null;         // the Leaflet map, kept alive across re-mounts
+  var gmap = null;         // the MapLibre map, kept alive across re-mounts
+  var gmapReady = false;
 
   function pickItems(){
     var items = pickList().map(function(a){ return { kind:'asset', asset:a }; });
@@ -608,7 +616,7 @@
 
     body.innerHTML =
       '<div class="map-viewport" id="mapViewport">'+
-        '<div id="leafletMap"></div>'+
+        '<div id="glMap"></div>'+
         noteFloatHtml()+
         '<button class="map-fab locate'+(state.locating?' busy':'')+'" id="locateFab" title="Guna lokasi semasa" aria-label="Guna lokasi semasa">'+crosshairIcon()+'</button>'+
         '<div class="outlet-dock" id="outletDock">'+
@@ -656,7 +664,7 @@
       window.addEventListener('resize', function(){
         if(state.screen!=='pick' || !pickEls) return;
         measureHead();
-        if(lmap) lmap.invalidateSize();
+        if(gmap) gmap.resize();
       });
       pickResizeBound = true;
     }
@@ -664,59 +672,55 @@
   }
   var pickResizeBound = false;
 
-  // Leaflet is re-parented rather than rebuilt, so re-mounts keep the user's
-  // current pan/zoom instead of snapping back.
+  // The map is re-parented rather than rebuilt, so re-mounts keep the user's
+  // current pan/zoom instead of snapping back (and don't refetch tiles).
   function mountMap(items){
-    var host = document.getElementById('leafletMap');
-    if(!window.L || !host) return;
+    var host = document.getElementById('glMap');
+    if(!window.maplibregl || !host) return;
 
-    if(!lmap){
-      lmap = L.map(host, {
-        center: MAP_CENTER, zoom: MAP_ZOOM,
-        zoomControl: true, attributionControl: true,
-        // The carousel owns horizontal swipes; let the map keep pinch/drag.
-        tap: false
+    if(!gmap){
+      gmap = new maplibregl.Map({
+        container: host,
+        style: MAP_STYLE,
+        center: [MAP_CENTER[1], MAP_CENTER[0]],   // MapLibre takes [lng, lat]
+        zoom: MAP_ZOOM,
+        attributionControl: { compact: false },
+        pitchWithRotate: false, dragRotate: false, touchPitch: false
       });
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19, minZoom: 12,
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-      }).addTo(lmap);
-      lmap._aduanLayer = L.layerGroup().addTo(lmap);
+      gmap.addControl(new maplibregl.NavigationControl({ showCompass:false }), 'top-left');
+      gmap.on('load', function(){ gmapReady = true; });
+      gmap._pins = [];
     } else {
-      host.parentNode.replaceChild(lmap.getContainer(), host);
-      lmap.getContainer().id = 'leafletMap';
+      host.parentNode.replaceChild(gmap.getContainer(), host);
+      gmap.getContainer().id = 'glMap';
     }
 
-    var layer = lmap._aduanLayer;
-    layer.clearLayers();
+    (gmap._pins || []).forEach(function(m){ m.remove(); });
+    gmap._pins = [];
     pickEls.markers = [];
 
     items.forEach(function(it, i){
       if(it.kind !== 'asset') { pickEls.markers.push(null); return; }
       var a = it.asset;
-      var m = L.marker([a.lat, a.lon], {
-        icon: L.divIcon({
-          className: 'pin-wrap', html: '<div class="pin">'+icon(a.type,13)+'</div>',
-          iconSize: [26,26], iconAnchor: [13,13]
-        }),
-        keyboard: false, title: a.id
-      }).addTo(layer);
-      m.on('click', function(){ scrollToIndex(i); });
+      var el = document.createElement('div');
+      el.className = 'pin-wrap';
+      el.title = a.id;
+      el.innerHTML = '<div class="pin">'+icon(a.type,13)+'</div>';
+      el.addEventListener('click', function(e){ e.stopPropagation(); scrollToIndex(i); });
+      var m = new maplibregl.Marker({ element: el }).setLngLat([a.lon, a.lat]).addTo(gmap);
+      gmap._pins.push(m);
       pickEls.markers.push(m);
     });
 
     if(state.gpsAccuracy != null){
-      L.marker([state.pin.lat, state.pin.lon], {
-        icon: L.divIcon({ className:'pin-wrap', html:'<div class="me-dot"></div>', iconSize:[16,16], iconAnchor:[8,8] }),
-        interactive: false
-      }).addTo(layer);
-      L.circle([state.pin.lat, state.pin.lon], {
-        radius: Math.min(state.gpsAccuracy, 200), color:'#CE9F3D', weight:1,
-        fillColor:'#CE9F3D', fillOpacity:.10, interactive:false
-      }).addTo(layer);
+      var me = document.createElement('div');
+      me.className = 'pin-wrap';
+      me.innerHTML = '<div class="me-dot"></div>';
+      var mm = new maplibregl.Marker({ element: me }).setLngLat([state.pin.lon, state.pin.lat]).addTo(gmap);
+      gmap._pins.push(mm);
     }
 
-    setTimeout(function(){ if(lmap) lmap.invalidateSize(); }, 0);
+    setTimeout(function(){ if(gmap) gmap.resize(); }, 0);
   }
 
   function noteKey(){
@@ -778,17 +782,15 @@
     if(pickEls && pickEls.dock) document.documentElement.style.setProperty('--dock-h', pickEls.dock.offsetHeight+'px');
   }
 
-  // Centre a point in the strip of map the card dock doesn't cover.
+  // Centre a point in the strip of map the card dock doesn't cover. MapLibre's
+  // padding option does exactly this, so no manual pixel maths needed.
   function flyToLatLon(lat, lon, instant){
-    if(!lmap) return;
+    if(!gmap) return;
     var dockH = pickEls && pickEls.dock ? pickEls.dock.offsetHeight : 0;
     var headH = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--head-h'), 10) || 0;
-    var pt = lmap.project([lat, lon], lmap.getZoom());
-    // Shift the target down/up so it lands in the middle of the visible band.
-    pt.y += (dockH - headH) / 2;
-    var target = lmap.unproject(pt, lmap.getZoom());
-    if(instant) lmap.setView(target, lmap.getZoom(), { animate:false });
-    else lmap.panTo(target, { duration:.45 });
+    var opts = { center:[lon, lat], padding:{ top:headH, bottom:dockH, left:0, right:0 } };
+    if(instant){ opts.duration = 0; gmap.jumpTo(opts); }
+    else gmap.easeTo(Object.assign(opts, { duration:520 }));
   }
 
   function setActive(i, opts){
@@ -799,9 +801,10 @@
     state.pickIndex = i;
     pickEls.cards.forEach(function(c, ci){ c.classList.toggle('is-active', ci===i); });
     pickEls.markers.forEach(function(m, mi){
-      if(!m || !m._icon) return;
-      m._icon.classList.toggle('is-active', mi===i);
-      if(mi===i) m.setZIndexOffset(500); else m.setZIndexOffset(0);
+      if(!m) return;
+      var el = m.getElement();
+      el.classList.toggle('is-active', mi===i);
+      el.style.zIndex = (mi===i) ? '5' : '';
     });
     if(it.kind === 'asset') flyToLatLon(it.asset.lat, it.asset.lon, !!opts.instant);
     else if(state.gpsAccuracy != null) flyToLatLon(state.pin.lat, state.pin.lon, !!opts.instant);
@@ -855,7 +858,7 @@
       state.locating = false; state.locateError = null;
       state.pickIndex = 0;           // list re-sorts by distance — show the nearest
       render();
-      if(lmap && !state.gpsFar) lmap.setView([state.pin.lat, state.pin.lon], 17);
+      if(gmap && !state.gpsFar) gmap.easeTo({ center:[state.pin.lon, state.pin.lat], zoom:17, duration:600 });
     }, function(err){
       state.locating = false;
       if(err.code === err.PERMISSION_DENIED) state.locateError = 'Akses lokasi ditolak — benarkan kebenaran lokasi, atau pilih lokasi secara manual.';
